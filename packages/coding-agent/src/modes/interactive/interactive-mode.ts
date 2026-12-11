@@ -150,6 +150,7 @@ import { ensureTool, type ToolStatus } from "../../utils/tools-manager.ts";
 import { checkForNewPiVersion, type LatestPiRelease } from "../../utils/version-check.ts";
 import { reportBug } from "./bug-report.ts";
 import { createChatViewport } from "./chat-viewport.ts";
+import { executeTodosSearch, formatTodosOutput } from "./handle-todos-command.ts";
 import { ArminComponent } from "./components/armin.ts";
 import { AssistantMessageComponent } from "./components/assistant-message.ts";
 import { BashExecutionComponent } from "./components/bash-execution.ts";
@@ -3560,6 +3561,11 @@ export class InteractiveMode {
 			if (text === "/reload") {
 				this.editor.setText("");
 				await this.handleReloadCommand();
+				return;
+			}
+			if (text === "/todos") {
+				this.editor.setText("");
+				await this.handleTodosCommand();
 				return;
 			}
 			if (text === "/debug") {
@@ -7157,6 +7163,25 @@ export class InteractiveMode {
 		this.chatContainer.addChild(this.createChangelogMarkdown(changelogMarkdown, 1, 1));
 		this.chatContainer.addChild(new DynamicBorder());
 		this.ui.requestRender();
+	}
+
+	/**
+	 * Handle /todos command - show all TODO comments in the codebase
+	 */
+	private async handleTodosCommand(): Promise<void> {
+		try {
+			const cwd = this.sessionManager.getCwd();
+			const searchResult = await executeTodosSearch(cwd);
+			const formattedOutput = formatTodosOutput(searchResult);
+			
+			this.chatContainer.addChild(new Spacer(1));
+			this.chatContainer.addChild(new DynamicBorder());
+			this.chatContainer.addChild(new ThemedText(() => formattedOutput, 1, 1));
+			this.chatContainer.addChild(new DynamicBorder());
+			this.ui.requestRender();
+		} catch (error) {
+			this.showError(`Failed to search for TODOs: ${error instanceof Error ? error.message : "Unknown error"}`);
+		}
 	}
 
 	/**
